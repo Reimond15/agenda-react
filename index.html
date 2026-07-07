@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agenda Web - React</title>
+
+<!-- React + ReactDOM (UMD, sin necesidad de build tools) -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<!-- Babel standalone: permite escribir JSX directo en el navegador -->
+<script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+
+<style>
+    :root {
+        --bg: #f4f4f4;
+        --card: #ffffff;
+        --ink: #222222;
+        --muted: #6b6b6b;
+        --line: #dcdcdc;
+        --accent: #2f8f4e;
+        --accent-dark: #256d3c;
+        --danger: #c0392b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        font-family: Arial, Helvetica, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding: 20px;
+        margin: 0;
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 24px;
+    }
+
+    .card {
+        background: var(--card);
+        padding: 15px;
+        margin: 0 auto 20px auto;
+        max-width: 900px;
+        border-radius: 10px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+    }
+
+    input {
+        padding: 10px;
+        flex: 1 1 28%;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        font-size: 14px;
+    }
+
+    button {
+        padding: 10px 18px;
+        background: var(--accent);
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    button:hover {
+        background: var(--accent-dark);
+    }
+
+    button:disabled {
+        background: #a9a9a9;
+        cursor: not-allowed;
+    }
+
+    .error {
+        color: var(--danger);
+        font-size: 13px;
+        margin-top: 8px;
+    }
+
+    table {
+        width: 100%;
+        max-width: 900px;
+        margin: 0 auto;
+        background: var(--card);
+        border-collapse: collapse;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    th, td {
+        padding: 10px;
+        border: 1px solid var(--line);
+        text-align: center;
+    }
+
+    th {
+        background: #eee;
+    }
+
+    tbody tr:hover {
+        background: #fafafa;
+    }
+
+    .estado {
+        text-align: center;
+        color: var(--muted);
+        padding: 12px;
+    }
+</style>
+</head>
+<body>
+
+<h1>📒 Agenda de Contactos (React)</h1>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const URL = "http://www.raydelto.org/agenda.php";
+
+// ------------------------------------------------------------
+// Componente hijo: muestra el listado de contactos en una tabla
+// ------------------------------------------------------------
+function ContactList({ contactos, cargando }) {
+    if (cargando) {
+        return <p className="estado">Cargando contactos...</p>;
+    }
+
+    if (contactos.length === 0) {
+        return <p className="estado">No hay contactos guardados todavía.</p>;
+    }
+
+    return (
+        <table>
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Apellido</th>
+                    <th>Teléfono</th>
+                </tr>
+            </thead>
+            <tbody>
+                {contactos.map((contacto, indice) => (
+                    <tr key={indice}>
+                        <td>{contacto.nombre}</td>
+                        <td>{contacto.apellido}</td>
+                        <td>{contacto.telefono}</td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    );
+}
+
+// ------------------------------------------------------------
+// Componente hijo: formulario para agregar un nuevo contacto
+// ------------------------------------------------------------
+function ContactForm({ onAgregar }) {
+    const [nombre, setNombre] = useState("");
+    const [apellido, setApellido] = useState("");
+    const [telefono, setTelefono] = useState("");
+    const [enviando, setEnviando] = useState(false);
+    const [error, setError] = useState("");
+
+    async function manejarEnvio(e) {
+        e.preventDefault();
+        setError("");
+
+        if (!nombre.trim() || !apellido.trim() || !telefono.trim()) {
+            setError("Todos los campos son obligatorios.");
+            return;
+        }
+
+        setEnviando(true);
+        try {
+            await onAgregar({ nombre, apellido, telefono });
+            // Limpiar el formulario solo si se guardó con éxito
+            setNombre("");
+            setApellido("");
+            setTelefono("");
+        } catch (err) {
+            setError("No se pudo guardar el contacto. Intente de nuevo.");
+        } finally {
+            setEnviando(false);
+        }
+    }
+
+    return (
+        <form onSubmit={manejarEnvio}>
+            <input
+                type="text"
+                placeholder="Nombre"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+            />
+            <input
+                type="text"
+                placeholder="Apellido"
+                value={apellido}
+                onChange={(e) => setApellido(e.target.value)}
+            />
+            <input
+                type="text"
+                placeholder="Teléfono"
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value)}
+            />
+            <button type="submit" disabled={enviando}>
+                {enviando ? "Guardando..." : "Guardar"}
+            </button>
+            {error && <p className="error">{error}</p>}
+        </form>
+    );
+}
+
+// ------------------------------------------------------------
+// Componente padre: contiene el estado y a los dos componentes hijos
+// ------------------------------------------------------------
+function App() {
+    const [contactos, setContactos] = useState([]);
+    const [cargando, setCargando] = useState(true);
+
+    async function cargarContactos() {
+        setCargando(true);
+        try {
+            const respuesta = await fetch(URL);
+            const datos = await respuesta.json();
+            setContactos(datos);
+        } catch (err) {
+            console.error("Error al cargar contactos:", err);
+        } finally {
+            setCargando(false);
+        }
+    }
+
+    async function agregarContacto(contacto) {
+        await fetch(URL, {
+            method: "POST",
+            body: JSON.stringify(contacto)
+        });
+        await cargarContactos();
+    }
+
+    useEffect(() => {
+        cargarContactos();
+    }, []);
+
+    return (
+        <div>
+            <div className="card">
+                <ContactForm onAgregar={agregarContacto} />
+            </div>
+            <ContactList contactos={contactos} cargando={cargando} />
+        </div>
+    );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+
+</body>
+</html>
